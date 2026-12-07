@@ -119,7 +119,7 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 
 /* ================= şifreli tam kelime paketi (GitHub sürümü) ================= */
 let EK='none',EKJ=null;const EKK='yokdil:ek';
-const ekFile=()=>EKJ||(EKJ=fetch('data/ek.json').then(r=>r.ok?r.json():null).catch(()=>null));
+const ekFile=()=>EKJ||(EKJ=fetch('data/ek.json'+(window.Motor&&Motor.DV?'?v='+Motor.DV:'')).then(r=>r.ok?r.json():null).catch(()=>null));
 async function ekOpen(pw){
   const j=await ekFile();if(!j)throw new Error('yok');
   const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));

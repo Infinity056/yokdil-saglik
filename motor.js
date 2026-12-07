@@ -1,3 +1,4 @@
+const DV=((document.currentScript&&document.currentScript.src||'').match(/[?&]v=(\d+)/)||[])[1]||'';
 /* YÖKDİL soru motoru.
    Veri: data/veri.json (8 sınav · 639 soru, konu anlatımları, kalıp tabloları) + data/kelimeler.json (3.267 kelime, önem sırasıyla).
    Öğe anahtarları: q:<sınav>:<no> (çıkmış soru) · d:<tablo>:<satır> (kalıp tablosu) · w<i> (kelime).
@@ -43,7 +44,7 @@ function prep(veri,words){
 }
 async function load(base){
   base=base||'';
-  const get=u=>fetch(base+u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
+  const get=u=>fetch(base+u+(DV?'?v='+DV:'')).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
   const [v,w]=await Promise.all([get('data/veri.json'),get('data/kelimeler.json')]);
   return prep(v,w);
 }
@@ -141,5 +142,5 @@ function qFor(key,types){
   return null;
 }
 
-root.Motor={load,prep,examQ,dq,matchDrill,vq,matchWords,qFor,lookup,glossFor,lessonOf,checkType,norm,shuffle,pick,firstTr,cleanW,blankIn,POS,CAT,SHORT,G,get D(){return D}};
+root.Motor={DV,load,prep,examQ,dq,matchDrill,vq,matchWords,qFor,lookup,glossFor,lessonOf,checkType,norm,shuffle,pick,firstTr,cleanW,blankIn,POS,CAT,SHORT,G,get D(){return D}};
 })(typeof window!=='undefined'?window:globalThis);
