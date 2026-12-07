@@ -130,7 +130,7 @@ async function ekOpen(pw){
   EK='open';return Object.keys(ek).length;
 }
 async function ekBoot(){
-  if(D.W.filter(w=>w.ex).length>1200)return;            // tam veri zaten yüklü (artifact)
+  // artifact'te data/ek.json yok → EK='none'; GitHub'da varsa kayıtlı şifreyle aç
   const pw=(()=>{try{return localStorage.getItem(EKK)}catch(_){return null}})();
   if(pw){try{await ekOpen(pw);return}catch(_){try{localStorage.removeItem(EKK)}catch(__){}}}
   EK=(await ekFile())?'locked':'none';
