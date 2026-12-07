@@ -117,6 +117,35 @@ function tts(s,slow){if(!('speechSynthesis' in window))return;
 const canSpeak='speechSynthesis' in window;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2200)}
 
+/* ================= şifreli tam kelime paketi (GitHub sürümü) ================= */
+let EK='none',EKJ=null;const EKK='yokdil:ek';
+const ekFile=()=>EKJ||(EKJ=fetch('data/ek.json').then(r=>r.ok?r.json():null).catch(()=>null));
+async function ekOpen(pw){
+  const j=await ekFile();if(!j)throw new Error('yok');
+  const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(j.salt),iterations:j.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const ek=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u(j.iv)},key,u(j.ct))));
+  for(const w of D.W){const x=ek[w.w];if(x)Object.assign(w,x)}
+  EK='open';return Object.keys(ek).length;
+}
+async function ekBoot(){
+  if(D.W.filter(w=>w.ex).length>1200)return;            // tam veri zaten yüklü (artifact)
+  const pw=(()=>{try{return localStorage.getItem(EKK)}catch(_){return null}})();
+  if(pw){try{await ekOpen(pw);return}catch(_){try{localStorage.removeItem(EKK)}catch(__){}}}
+  EK=(await ekFile())?'locked':'none';
+}
+function ekCard(){
+  if(EK==='open')return `<div class="card" style="display:grid;gap:6px"><b>Tam kelime paketi açık</b><p class="mute" style="font-size:14px">Kitabın örnek cümleleri, çevirileri ve eş anlamlılar bu cihazda açık.</p></div>`;
+  if(EK!=='locked')return '';
+  return `<div class="card" style="display:grid;gap:10px;border-color:var(--blue)"><b style="font-size:17px">Tam kelime paketini aç</b><p class="mute" style="font-size:14px">1.050 kelimenin kitap örnek cümleleri, Türkçe çevirileri ve eş anlamlıları şifreli duruyor. Şifreyi bir kez gir, bu cihazda hep açık kalır; boşluk doldurma, eş anlamlı ve cümle kurma soruları da onlarla çalışır.</p>
+   <div class="row"><input class="datein" id="ekpw" type="password" placeholder="Şifre" autocomplete="current-password" style="flex:1;min-width:160px"><button class="b3 sm" id="ekgo">Aç</button></div></div>`;
+}
+function wireEk(root){const b=$('#ekgo',root),i=$('#ekpw',root);if(!b)return;
+  const go=async()=>{const pw=i.value.trim();if(!pw)return;b.disabled=true;
+    try{const n=await ekOpen(pw);try{localStorage.setItem(EKK,pw)}catch(_){}toast(n+' kelimenin örnekleri açıldı');render()}catch(_){b.disabled=false;toast('Şifre yanlış');i.select()}};
+  b.onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()}}
+
 /* ================= yol ================= */
 let D=null,UNITS=[],NODE={};
 const qids=f=>D.Q.filter(f).map(q=>q.id);
@@ -348,6 +377,7 @@ function vWords(view){
   const learned=list.filter(w=>mast(w.key)>=2/3).length;
   const nextNew=D.W.filter(w=>!item(w.key)).slice(0,12);
   view.innerHTML=`<div class="vh"><h1>Kelimeler</h1><p>${D.W.length} kelime ve kalıp, sınavda çıkma önemine göre sıralı: önce çıkmış sorularda doğru cevap olanlar, sonra metinlerde en sık geçenler.</p></div>
+  ${EK==='locked'?`<div style="margin-bottom:16px">${ekCard()}</div>`:''}
   ${nextNew.length?`<div class="card game-card" style="margin-bottom:16px"><div><b style="font-size:17px">Sıradaki 12 yeni kelime</b><p class="mute" style="font-size:14px">${esc(nextNew.slice(0,4).map(w=>w.w).join(', '))}…</p></div><button class="b3 sm" id="wnext">Öğren</button></div>`:''}
   <div class="filters"><label class="field q">Ara<input type="search" id="fq" value="${esc(F.q)}" placeholder="ör. exposure, maruz" autocomplete="off"></label>
    <label class="field">Grup<select id="fc"><option value="">Hepsi</option>${Object.entries(M.CAT).map(([k,t])=>`<option value="${k}" ${F.cat===k?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -357,6 +387,7 @@ function vWords(view){
   <div class="wlist" id="wl">${list.length?'':'<p class="mute" style="padding:20px;text-align:center">Bu filtreyle kelime yok.</p>'}</div>
   ${list.length>wShown?`<button class="b3 w full" id="wmore" style="margin-top:12px">${Math.min(60,list.length-wShown)} kelime daha</button>`:''}`;
   $('#wl').innerHTML+=list.slice(0,wShown).map(w=>{const b=item(w.key)?Math.min(3,item(w.key).b):0;const hot=w.occ.filter(o=>o[2]).length;return `<button class="wrow" data-c="${w.i}"><span><span class="w">${esc(w.w)}</span><span class="p">${esc(M.POS[w.p]||'')}</span>${hot?` <span class="tg hot">çıkmış ×${hot}</span>`:''}<br><span class="t">${esc(String(w.t).split(',').slice(0,3).join(','))}</span></span><span class="mdots" aria-label="ustalık ${b}/3">${[0,1,2].map(i=>`<i class="${i<b?'on':''}"></i>`).join('')}</span></button>`}).join('');
+  wireEk(view);
   const upd=()=>{wShown=60;save();const p=$('#fq').selectionStart;vWords(view);const f=$('#fq');if(document.activeElement!==f&&F.q){f.focus();try{f.setSelectionRange(p,p)}catch(_){}}};
   let tm;$('#fq').oninput=e=>{F.q=e.target.value;clearTimeout(tm);tm=setTimeout(upd,250)};
   $('#fc').onchange=e=>{F.cat=e.target.value;upd()};$('#fp').onchange=e=>{F.pos=e.target.value;upd()};$('#fs').onchange=e=>{F.st=e.target.value;upd()};
@@ -407,6 +438,7 @@ function vProfile(view){
   view.innerHTML=`<div class="vh"><div class="row">${kapsul('happy',72)}<div><h1>${esc(S.name||'Profil')}</h1><p>${S.lessons} ders bitirdin</p></div></div></div>
   <div class="kpis"><div class="kpi"><span style="color:var(--blue)">${I.exam.replace(/26/g,'24')}</span><div><b>${R.solved}/${D.Q.length}</b><small>çözülen soru</small></div></div>
    <div class="kpi"><span style="color:var(--green)">${I.check.replace(/34/g,'24')}</span><div><b>%${c+w?Math.round(c/(c+w)*100):0}</b><small>doğruluk</small></div></div><div class="kpi"><span style="color:var(--blue)">${I.cards.replace(/26/g,'24')}</span><div><b>${words}</b><small>oturan kelime</small></div></div></div>
+  ${EK!=='none'?`<h2 class="sec">Kelime paketi</h2>${ekCard()}`:''}
   <h2 class="sec">Sınav tarihi</h2><div class="card" style="display:grid;gap:10px"><label class="field">YÖKDİL sınavın hangi gün?<input type="date" id="pex" value="${esc(S.exam)}"></label><p class="mute" style="font-size:14px">Sağdaki geri sayım ve hazırlık kartı buna göre çalışır.</p></div>
   <h2 class="sec">Çalıştığın günler</h2><div class="card"><div class="heat">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map(d=>`<small class="mute" style="text-align:center;font-weight:900">${d}</small>`).join('')}${cells.join('')}</div></div>
   <h2 class="sec">Ayarlar</h2><div class="card" style="display:grid;gap:16px">
@@ -414,6 +446,7 @@ function vProfile(view){
    <div class="row"><button class="chip" id="psnd" aria-pressed="${S.sound}">Ses efektleri</button>${canSpeak?`<button class="chip" id="prate" aria-pressed="${S.rate<.9}">Yavaş telaffuz</button>`:''}</div></div>
   <h2 class="sec">İlerlemeni taşı</h2><div class="card" style="display:grid;gap:12px"><p class="mute">İlerlemen bu tarayıcıda duruyor. Başka cihaza geçmek için kodu kopyala, orada yapıştır.</p>
    <div class="row"><button class="b3 w sm" id="pexp">Kodu kopyala</button><button class="b3 w sm" id="pimp">Kod yapıştır</button><button class="b3 ghost sm" id="preset" style="--t:var(--red)">Sıfırla</button></div><textarea id="pcode" rows="3" hidden placeholder="Kodu buraya yapıştır"></textarea><button class="b3 sm" id="pload" hidden>Yükle</button></div>`;
+  wireEk(view);
   $('#pn').onchange=e=>{S.name=e.target.value.trim().slice(0,18);save()};
   $('#pex').onchange=e=>{S.exam=e.target.value;save();render()};
   view.onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -665,5 +698,5 @@ function finishMock(){
 }
 
 /* ================= başlat ================= */
-M.load('').then(d=>{D=d;migrate();buildPath();render()}).catch(err=>{$('#view').innerHTML=`<div class="card" style="margin-top:40px;text-align:center;display:grid;gap:12px;justify-items:center">${kapsul('sad',100)}<h2>Veriler yüklenemedi</h2><p class="mute">${esc(err.message)} · Sayfayı yenilemeyi dene.</p></div>`;console.error(err)});
+M.load('').then(async d=>{D=d;migrate();await ekBoot();buildPath();render()}).catch(err=>{$('#view').innerHTML=`<div class="card" style="margin-top:40px;text-align:center;display:grid;gap:12px;justify-items:center">${kapsul('sad',100)}<h2>Veriler yüklenemedi</h2><p class="mute">${esc(err.message)} · Sayfayı yenilemeyi dene.</p></div>`;console.error(err)});
 })();
